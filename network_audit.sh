@@ -1,16 +1,21 @@
 #!/bin/bash
 # =================================================================
 # Script Name:   network_audit.sh
-# Description:   Automated Local Network Security & Routing Audit
+# Description:   Automated Local Network Security, Routing, and
+#                Vulnerability Triage Tool
 # Author:        Sarthak Ahuja
 # =================================================================
 
 clear
 echo "=========================================================="
-echo "          STARTING NETWORK SECURITY AUDIT                 "
+echo "      STARTING COMPREHENSIVE NETWORK SECURITY AUDIT       "
 echo "=========================================================="
 echo "Timestamp: $(date)"
 echo ""
+
+# DEFINE SIMPLE WATCHLIST OF DANGEROUS PORTS (Triage Logic)
+# 21 (FTP), 23 (Telnet), 139/445 (SMB), 3389 (RDP)
+WATCHLIST=" 21 | 23 | 139 | 445 | 3389 "
 
 # 1. Audit Network Interfaces and Local IP Architecture
 echo "[*] Step 1: Analyzing Network Interfaces & IP Routes..."
@@ -27,26 +32,42 @@ echo "----------------------------------------------------------"
 echo "[*] Step 2: Scanning for Open Ports & Listening Services..."
 echo "Checking active TCP/UDP listening sockets:"
 if command -v ss &> /dev/null; then
-    # Displays listening numeric ports with process names if run with privileges
-    ss -tunlp | sed 's/^/  /'
+    # Capturing output for triage
+    OPEN_PORTS=$(ss -tunlp | grep 'LISTEN')
+    echo "$OPEN_PORTS" | sed 's/^/  /'
 else
-    netstat -tuln | sed 's/^/  /'
+    OPEN_PORTS=$(netstat -tuln | grep 'LISTEN')
+    echo "$OPEN_PORTS" | sed 's/^/  /'
 fi
 echo "----------------------------------------------------------"
 
-# 3. Verify DNS Resolution and Network Connectivity Baseline
-echo "[*] Step 3: Testing DNS Resolution & External Gateway..."
+# 3. Step 3: Verify DNS Resolution Baseline
+echo "[*] Step 3: Testing DNS Resolution..."
 TARGET_HOST="google.com"
-echo "Resolving paths for $TARGET_HOST..."
+echo "Resolving $TARGET_HOST..."
 if command -v host &> /dev/null; then
     host $TARGET_HOST | sed 's/^/  /'
-elif command -v nslookup &> /dev/null; then
-    nslookup $TARGET_HOST | sed 's/^/  /'
 else
-    echo "  DNS tools (host/nslookup) not found. Skipping resolution check."
+    echo "  DNS tools not found. Skipping resolution check."
+fi
+echo "----------------------------------------------------------"
+
+# 4. Step 4: Automated Vulnerability Triage (Match Watchlist)
+echo "[*] Step 4: Automated Port/Service Vulnerability Triage..."
+echo "Checking for known high-risk open ports ($WATCHLIST)..."
+
+# Filter open ports against the watchlist
+TRIAGE_RESULTS=$(echo "$OPEN_PORTS" | grep -E "$WATCHLIST")
+
+if [ -z "$TRIAGE_RESULTS" ]; then
+    echo "  [OK] No ports on high-risk watchlist are currently listening."
+else
+    echo "  [ALERT] The following high-risk services are active:"
+    echo "$TRIAGE_RESULTS" | sed 's/^/  /'
+    echo "  [Recommendation]: Immediately audit firewall rules and access lists."
 fi
 
 echo ""
 echo "=========================================================="
-echo "          NETWORK AUDIT ANALYSIS COMPLETE                 "
+echo "          COMPREHENSIVE AUDIT COMPLETE                    "
 echo "=========================================================="
